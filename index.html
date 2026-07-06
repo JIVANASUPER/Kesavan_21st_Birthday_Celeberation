@@ -750,9 +750,9 @@
   </div>
   <span class="music-hint" id="musicHint">tap to play</span>
 </div>
-<!-- Replace the src below with your song file, e.g. src="birthday-song.mp3", placed in the same folder as this HTML -->
-<audio id="bgAudio" loop preload="none">
-  <source src="birthday-song.mp3" type="audio/mpeg">
+<!-- Replace the src below with your song file, placed in the same folder as this HTML -->
+<audio id="bgAudio" loop preload="auto">
+  <source src="Night%20Changes.mp3" type="audio/mpeg">
 </audio>
 
 <script>
@@ -773,6 +773,7 @@
     keyWrap.classList.add('turned');
     seal.classList.add('cracked');
     launchConfetti();
+    startMusicOnGesture(); // must be called synchronously within the tap for mobile browsers to allow sound
     setTimeout(()=>{
       envelopeWrap.classList.add('open');
     }, 250);
@@ -921,31 +922,44 @@
   const musicHint = document.getElementById('musicHint');
   const bgAudio = document.getElementById('bgAudio');
   let musicRevealed = false;
+  let audioFileMissing = false;
+
+  // if the mp3 file isn't found / can't be read, flag it so the hint text is accurate
+  bgAudio.addEventListener('error', ()=>{
+    audioFileMissing = true;
+    musicHint.textContent = 'song file not found';
+  });
+
+  // called synchronously inside the envelope tap so mobile browsers treat it as a user gesture
+  function startMusicOnGesture(){
+    bgAudio.play().then(()=>{
+      vinylDisk.classList.add('spinning');
+      musicHint.textContent = 'tap to pause';
+    }).catch(()=>{
+      // some browsers still block it even on a tap — the floating disk lets them retry manually
+    });
+  }
 
   function revealMusicPlayer(){
     if(musicRevealed) return;
     musicRevealed = true;
     musicPlayer.classList.add('visible');
-    // try to start playback automatically; browsers may block this until a tap happens
-    const playPromise = bgAudio.play();
-    if(playPromise !== undefined){
-      playPromise.then(()=>{
-        vinylDisk.classList.add('spinning');
-        musicHint.textContent = 'tap to pause';
-      }).catch(()=>{
-        // autoplay blocked — wait for the person to tap the disk
-        musicHint.textContent = 'tap to play';
-      });
+    if(bgAudio.paused && !audioFileMissing){
+      musicHint.textContent = 'tap to play';
     }
   }
 
   function toggleMusic(){
+    if(audioFileMissing){
+      musicHint.textContent = 'song file not found';
+      return;
+    }
     if(bgAudio.paused){
       bgAudio.play().then(()=>{
         vinylDisk.classList.add('spinning');
         musicHint.textContent = 'tap to pause';
       }).catch(()=>{
-        musicHint.textContent = 'add your song file first';
+        musicHint.textContent = 'tap to play';
       });
     } else {
       bgAudio.pause();
